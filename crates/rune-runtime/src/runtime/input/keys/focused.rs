@@ -412,6 +412,10 @@ impl RuntimeCore {
             .clone()
     }
 
+    #[doc(hidden)] pub fn has_app_paste_handler(&self) -> bool {
+        self.app_paste_handler().is_some()
+    }
+
     #[cfg(any(test, feature = "test-helpers"))]
     #[doc(hidden)] pub fn accepts_paste(&self) -> bool {
         self.paste_target().is_some() || self.app_paste_handler().is_some()

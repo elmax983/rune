@@ -328,6 +328,7 @@ impl<S: 'static> Runtime<S> {
         core #[doc(hidden)] pub fn paste_target(&self) -> Option<String>;
         #[cfg(any(test, feature = "test-helpers"))]
         core #[doc(hidden)] pub fn paste_forms(&self, target: Option<&str>) -> crate::clipboard::Forms;
+        core #[doc(hidden)] pub fn has_app_paste_handler(&self) -> bool;
         #[cfg(any(test, feature = "test-helpers"))]
         core_mut #[doc(hidden)] pub fn paste_result(&mut self, target: Option<String>, content: crate::ClipboardContent);
         #[cfg(any(test, feature = "test-helpers"))]

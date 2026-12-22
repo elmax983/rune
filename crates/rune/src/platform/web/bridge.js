@@ -845,7 +845,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
     const h = { instanceId, canvas, form, textarea, input, password, textInputLabel: DEFAULT_TEXT_INPUT_LABEL, passwordInputLabel: DEFAULT_PASSWORD_INPUT_LABEL, textareaUsesFallback: true, inputUsesFallback: true, passwordUsesFallback: true, a11y, focusContainer: null, focusRow: null, focusProxies: null, focusTurn: 0, focusActive: false, focusSemSig: '', focusOwner: null, focusFieldKey: '', canvasObserver: null, addedRole: false, addedAriaLabel: false, docLangSaved: false, docLangBefore: null, docLangFallback: null, pickStyle: null, a11yStyle: null, automation: auto, testIdAttr: safeTestIdAttr(testIdAttr), a11yNodes: new Map(), a11yMasked: new Set(), a11yByPath: new Map(), a11yPointers: new Map(), a11yCalibrated: new Set(), a11yRecalPending: false, a11yFontGen: 0, sansCss: 'sans-serif', monoCss: 'monospace', measureCache: null, measureCtx: undefined, forwardedClick: null, webImages: null, webImageNodes: new Map(), nativeViews: null, nativeViewsUnder: null, nativeViewsShield: null, nvShieldActive: false, nvShieldClipPath: '', nvCanvasPeBefore: null, nvIsoHost: null, nvIsoBefore: '', nativeViewStyle: null, nativeViewSlots: new Map(), nativeViewFocusedId: null, nvEntering: null, nvReclaiming: false, nvFocusGen: 0, nvListeners: [], pageHeight: 0, mirrorSel: false, field: textarea, key: '', base: 0, value: '', domValue: '', crlfs: null,
         inputMode: 'text', enterKeyHint: '', autofill: '', autocapitalize: '', autocorrect: '', peerKey: '', peerSecure: false,
         appIme: false, appImeEnabled: false, appImePending: false, appImePreedit: null, appImeJustEnded: false,
-        selection: null, clamped: false, copyText: '', fieldCopyText: null, composing: false, imeSoftReset: false, imeNeedsDomReset: false, imeHardResetGen: 0, imeHardResetPending: false, imeHardResetTimer: 0, composition: '', compositionPending: false, compositionGen: 0, compositionJustEnded: false, compRange: null, preeditDomValue: null, preeditSel: null, shift: false, modBits: 0, listeners: [], syncing: false, focusingField: false, syncGen: 0, disposed: false,
+        selection: null, clamped: false, copyText: '', fieldCopyText: null, pasteRoot: false, composing: false, imeSoftReset: false, imeNeedsDomReset: false, imeHardResetGen: 0, imeHardResetPending: false, imeHardResetTimer: 0, composition: '', compositionPending: false, compositionGen: 0, compositionJustEnded: false, compRange: null, preeditDomValue: null, preeditSel: null, shift: false, modBits: 0, listeners: [], syncing: false, focusingField: false, syncGen: 0, disposed: false,
         embedded, fitHeight, page, focused: false, presented: false, swapped: false, touchDown: false,
         keepAwakeWanted: false, wakeLockSentinel: null, wakeLockPending: false, wakeLockGen: 0,
         inhibitShortcutsWanted: false, shortcutsLocked: false, shortcutsLockPending: false, shortcutsLockGen: 0, shortcutsInhibitStatus: 'inactive',
@@ -1993,7 +1993,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
     };
     const handleBridgePaste = event => {
         if (h.disposed || event.defaultPrevented || handledPastes.has(event)) return;
-        if (!h.key && !isAppImeField(h.field)) return;
+        if (!h.key && !isAppImeField(h.field) && !h.pasteRoot) return;
         const target = rawTarget(event);
         if (isEditableElement(target)) return;
         if (!ownsPaste(target)) return;
@@ -2435,7 +2435,7 @@ export function mount(canvas, callback, embedded, fitHeight, page, testIdAttr = 
     }, { passive: true });
     listen(canvas, 'keydown', event => {
         if (h.disposed || h.syncing || h.autoscroll || event.isComposing || event.keyCode === 229) return;
-        if ((!h.key && !isAppImeField(h.field)) || isEditableElement(rawTarget(event))) return;
+        if ((!h.key && !isAppImeField(h.field) && !h.pasteRoot) || isEditableElement(rawTarget(event))) return;
         if (!isPrimaryPasteChord(event)) return;
         h.shift = event.shiftKey;
         clearMiddlePasteSuppression(h);
@@ -3405,6 +3405,13 @@ export function syncCopy(h, text) {
 
 export function syncFieldCopy(h, text) {
     if (!h.disposed) h.fieldCopyText = String(text ?? '');
+}
+
+// Whether the app root has an `on_paste`/`on_paste_content` handler, so a paste chord outside
+// a text field can take the browser's synchronous `paste` event instead of an async
+// `navigator.clipboard` read that browsers may deny.
+export function syncPaste(h, enabled) {
+    h.pasteRoot = !!enabled;
 }
 
 // What the right-click Rune just heard is on: 'app' (an element's menu, which Rune draws),

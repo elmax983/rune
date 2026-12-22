@@ -26,6 +26,8 @@ extern "C" {
     pub(super) fn sync_copy(handle: &JsValue, text: &str);
     #[wasm_bindgen(js_name = syncFieldCopy)]
     pub(super) fn sync_field_copy(handle: &JsValue, text: &str);
+    #[wasm_bindgen(js_name = syncPaste)]
+    pub(super) fn sync_paste(handle: &JsValue, enabled: bool);
     #[wasm_bindgen(js_name = syncA11y)]
     fn sync_a11y(handle: &JsValue, json: &str);
     #[wasm_bindgen(js_name = syncScrollX)]
@@ -168,7 +170,7 @@ pub(super) struct Bridge {
     families_sent: (String, String),
     families_epoch: u64,
     /// Whether `bridge.js` currently forwards and prevents default on media keys.
-    media_keys: bool, autoscroll: bool, pub(super) preserve_host_focus: bool, rune_focused: bool,
+    media_keys: bool, autoscroll: bool, paste_root: bool, pub(super) preserve_host_focus: bool, rune_focused: bool,
     pub(super) click_through: web_math::click_through::ClickThroughSync,
     pub(super) touch_selection: web_math::touch_selection::WebTouchSelectionState,
     #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
@@ -303,7 +305,7 @@ impl Bridge {
             device_scale,
             pinch_scale: web_math::viewport_keyboard::sanitize_pinch_scale(platform::visual_viewport_scale()),
             announced: 0,
-            a11y_seq: Default::default(), a11y_schedule: Default::default(), families: Default::default(), families_sent: Default::default(), families_epoch: u64::MAX, media_keys: false, autoscroll: false,
+            a11y_seq: Default::default(), a11y_schedule: Default::default(), families: Default::default(), families_sent: Default::default(), families_epoch: u64::MAX, media_keys: false, autoscroll: false, paste_root: false,
             preserve_host_focus, rune_focused: false, click_through: web_math::click_through::ClickThroughSync::new(click_through_empty),
             touch_selection: Default::default(),
             #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
@@ -477,6 +479,10 @@ impl Running {
         let media_keys = rt.media_keys();
         if std::mem::replace(&mut self.input.media_keys, media_keys) != media_keys {
             sync_media_keys(&self.input.handle, media_keys);
+        }
+        let paste_root = rt.has_app_paste_handler();
+        if std::mem::replace(&mut self.input.paste_root, paste_root) != paste_root {
+            sync_paste(&self.input.handle, paste_root);
         }
         let autoscroll = rt.autoscroll_active();
         if self.input.autoscroll != autoscroll { self.input.autoscroll = autoscroll; sync_autoscroll(&self.input.handle, autoscroll); }

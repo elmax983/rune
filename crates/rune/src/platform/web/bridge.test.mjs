@@ -12123,6 +12123,43 @@ test('preserveHostFocus retains pendingHostTabDir past microtasks, skips mirror 
     }
 });
 
+test('root on_paste_content takes a canvas paste from the synchronous DOM paste event', () => {
+    const { doc, canvas, events, h } = setup();
+    try {
+        canvas.focus();
+        bridge.syncPaste(h, true);
+        events.length = 0;
+
+        // Cmd/Ctrl+V on the canvas stays un-prevented and is not forwarded as a key, so the
+        // browser fires its native paste event without an async navigator.clipboard read.
+        assert.equal(dispatchKeydown(canvas, { key: 'v', code: 'KeyV', ctrlKey: true }), false);
+        assert.deepEqual(events, []);
+
+        let prevented = false;
+        const paste = {
+            type: 'paste',
+            target: canvas,
+            clipboardData: {
+                getData: mime => mime === 'text/plain' ? 'from canvas' : '',
+                items: [],
+                files: [],
+            },
+            preventDefault() { prevented = true; },
+        };
+        canvas.dispatchEvent(paste);
+        doc.dispatchEvent(paste);
+        assert.equal(prevented, true);
+        assert.deepEqual(events, [{ kind: 'paste', text: 'from canvas', html: '', image: false, files: [] }]);
+
+        // Without a root paste handler the canvas paste chord remains Rune's key to handle.
+        events.length = 0;
+        bridge.syncPaste(h, false);
+        assert.equal(dispatchKeydown(canvas, { key: 'v', code: 'KeyV', ctrlKey: true }), true);
+    } finally {
+        bridge.destroy(h);
+    }
+});
+
 test('appIme paste targeting an a11y mirror button or text node delivers text, html, image, and files once without double-delivery (#6652)', async () => {
     const { doc, body, canvas, events, h } = setup();
     try {
