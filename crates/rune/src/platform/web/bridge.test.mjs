@@ -2091,6 +2091,56 @@ test('showMenu dismissal falls back to canvas only when no field is focused and 
     }
 });
 
+test('touch text menu keeps field focus, hides key hints, and opens clear of the selection', () => {
+    const { doc, body, canvas, events, h } = setup();
+    try {
+        canvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 });
+        bridge.sync(h, 'editor', 'hello', 0, 2, 2, false);
+        bridge.activate(h);
+        assert.equal(doc.activeElement, h.textarea);
+        const spec = JSON.stringify({
+            items: [
+                { id: 'cut', title: 'Cut', enabled: false },
+                { id: 'copy', title: 'Copy', keyEquivalent: 'mod+c' },
+            ],
+        });
+        bridge.showMenu(h, spec, 100, 300, 160, false, JSON.stringify({ textMenu: true, touch: true, avoid: [80, 300, 220, 320] }));
+        const menu = body.children.find(el => el.getAttribute('data-rune-menu') !== null);
+        assert.ok(menu);
+        assert.equal(doc.activeElement, h.textarea, 'touch text menu must keep the text field focused');
+        assert.deepEqual(menu.children[1].children.map(c => c.textContent), ['Copy'], 'no keyboard shortcut hint on touch');
+        assert.equal(menu.style.left, '70px');
+        assert.equal(menu.style.top, '186px', 'menu opens above the selection, clear of the handle');
+        let prevented = false;
+        menu.dispatchEvent({ type: 'pointerdown', preventDefault() { prevented = true; } });
+        assert.equal(prevented, true, 'a press on the menu must not take focus from the field');
+        events.length = 0;
+        prevented = false;
+        doc.dispatchEvent({
+            type: 'keydown',
+            key: 'x',
+            ctrlKey: false,
+            metaKey: false,
+            altKey: false,
+            preventDefault() { prevented = true; },
+            stopPropagation() {},
+        });
+        assert.deepEqual(events, [{ kind: 'menu', id: null }]);
+        assert.equal(prevented, false, 'printable keys pass through to the focused field');
+        assert.equal(doc.activeElement, h.textarea);
+
+        // With no room above the selection, the menu opens below it, still clear of the handle.
+        bridge.showMenu(h, spec, 100, 60, 160, false, JSON.stringify({ textMenu: true, touch: true, avoid: [80, 50, 220, 70] }));
+        const below = body.children.find(el => el.getAttribute('data-rune-menu') !== null);
+        assert.ok(below);
+        assert.equal(below.style.left, '70px');
+        assert.equal(below.style.top, '104px');
+        bridge.hideMenu(h);
+    } finally {
+        bridge.destroy(h);
+    }
+});
+
 test('showMenu keeps its defaults without a style and draws with what a style sets', () => {
     const items = [{ id: 'a', title: 'Action' }, { separator: true }, { id: 'b', title: 'Off', enabled: false }];
     const { body, h } = setup();

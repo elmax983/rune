@@ -4163,8 +4163,19 @@ export function syncFamilies(h, sans, mono) {
 // dark as the window draws, with what the menu's `style` (`PopupMenuStyle`) sets in place of
 // those defaults. A pick or a dismissal is sent once: `{ kind: 'menu', id }`, `id` null when
 // dismissed.
-export function showMenu(h, json, x, y, minWidth, dark) {
+export function showMenu(h, json, x, y, minWidth, dark, optionsJson) {
     closeMenu(h, false);
+    let options = {};
+    if (typeof optionsJson === 'string' && optionsJson) {
+        try { options = JSON.parse(optionsJson); } catch {}
+    }
+    const touch = options.touch === true;
+    const textMenu = options.textMenu === true;
+    const avoid = touch && Array.isArray(options.avoid) && options.avoid.length === 4
+        && options.avoid.every(Number.isFinite) && options.avoid[2] > options.avoid[0] && options.avoid[3] > options.avoid[1]
+        ? options.avoid : null;
+    const active = document.activeElement;
+    const keepFocus = touch && textMenu && !!active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT');
     const spec = JSON.parse(json);
     const box = h.canvas.getBoundingClientRect();
     const style = spec.style || {};
@@ -4239,11 +4250,13 @@ export function showMenu(h, json, x, y, minWidth, dark) {
                 row.append(tick);
             }
             if (entry.keyEquivalent || sub) {
-                const hint = document.createElement('span');
-                hint.setAttribute('aria-hidden', 'true');
-                hint.textContent = sub ? '›' : entry.keyEquivalent.replace(/^mod\+/i, navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+');
-                hint.style.color = colors.muted;
-                row.append(hint);
+                if (sub || !touch) {
+                    const hint = document.createElement('span');
+                    hint.setAttribute('aria-hidden', 'true');
+                    hint.textContent = sub ? '›' : entry.keyEquivalent.replace(/^mod\+/i, navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+');
+                    hint.style.color = colors.muted;
+                    row.append(hint);
+                }
             }
             if (!sub && typeof entry.badge === 'string' && entry.badge.length > 0) {
                 const badge = document.createElement('span');
@@ -4265,6 +4278,7 @@ export function showMenu(h, json, x, y, minWidth, dark) {
             });
             menu.append(row);
         }
+        if (keepFocus) menu.addEventListener('pointerdown', event => event.preventDefault());
         document.body.append(menu);
         // Inside the visible viewport (`window.visualViewport` when present, so menus stay clear
         // of mobile soft keyboards and pinch-zoomed edges): flipped left of the parent item, or
@@ -4312,6 +4326,24 @@ export function showMenu(h, json, x, y, minWidth, dark) {
         return child;
     };
     const top = open(spec, box.left + x, box.top + y, minWidth, null);
+    if (avoid) {
+        // Clear of the touch selection and its handles: above the selection, or below it when
+        // there is no room above.
+        const r = top.menu.getBoundingClientRect();
+        const vp = visualViewportBox();
+        const minL = vp.left + 4, maxR = vp.right - 4;
+        const minT = vp.top + 4, maxB = vp.bottom - 4;
+        const aL = box.left + avoid[0], aT = box.top + avoid[1];
+        const aR = box.left + avoid[2], aB = box.top + avoid[3];
+        const handleReach = 28, gap = 6;
+        let l = (aL + aR) * 0.5 - r.width * 0.5;
+        l = Math.min(Math.max(minL, l), Math.max(minL, maxR - r.width));
+        let t = aT - handleReach - gap - r.height;
+        if (t < minT) t = aB + handleReach + gap;
+        t = Math.min(Math.max(minT, t), Math.max(minT, maxB - r.height));
+        top.menu.style.left = `${l}px`;
+        top.menu.style.top = `${t}px`;
+    }
     const selected = spec.selected && top.rows.find(r => r.id === spec.selected);
     // A positioned menu puts its selected item over the point, as a pop-up button opens,
     // clamped inside the visible viewport.
@@ -4323,9 +4355,11 @@ export function showMenu(h, json, x, y, minWidth, dark) {
         const maxT = Math.max(minT, vp.bottom - 4 - topRect.height);
         top.menu.style.top = `${Math.min(maxT, Math.max(minT, box.top + y - dy))}px`;
     }
-    if (h.preserveHostFocus) rememberHostFocus(h);
-    top.menu.focus({ preventScroll: true });
-    if (selected) top.focusRow(selected, false);
+    if (h.preserveHostFocus && !keepFocus) rememberHostFocus(h);
+    if (!keepFocus) {
+        top.menu.focus({ preventScroll: true });
+        if (selected) top.focusRow(selected, false);
+    }
     const step = (level, by) => {
         const live = level.rows.filter(r => r.enabled);
         if (!live.length) return;
@@ -4335,6 +4369,10 @@ export function showMenu(h, json, x, y, minWidth, dark) {
     const onKey = (event) => {
         const level = menus[menus.length - 1];
         const k = event.key;
+        if (keepFocus && k.length === 1 && /\S/.test(k) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            answer(null);
+            return;
+        }
         if (k === 'Escape' || k === 'Tab') {
             if (menus.length > 1 && k === 'Escape') { closeFrom(menus.length - 1); menus[menus.length - 1].active?.row.focus(); }
             else answer(null);
@@ -4371,7 +4409,7 @@ export function showMenu(h, json, x, y, minWidth, dark) {
     document.addEventListener('pointerdown', onDown, true);
     window.addEventListener('blur', onWindowBlur);
     window.addEventListener('resize', onResize);
-    h.menu = { menus, done: () => {
+    h.menu = { menus, keepFocus, done: () => {
         document.removeEventListener('keydown', onKey, true);
         document.removeEventListener('pointerdown', onDown, true);
         window.removeEventListener('blur', onWindowBlur);
@@ -4387,12 +4425,16 @@ export function showMenu(h, json, x, y, minWidth, dark) {
 function closeMenu(h, refocus) {
     if (typeof h.menu?.done !== 'function') return;
     const menu = h.menu;
+    const keepFocus = !!menu.keepFocus;
     h.menu = null;
     menu.done();
     if (h.clickThroughEmpty) updateClickThrough(h, false);
     if (refocus) {
-        if (h.preserveHostFocus && !h.key && !h.appIme && !h.runeFocused) releaseHostFocus(h, activeElementIn(h));
-        else activate(h);
+        if (keepFocus) {
+            if (h.key || h.appIme) focusInput(h, true);
+        } else if (h.preserveHostFocus && !h.key && !h.appIme && !h.runeFocused) {
+            releaseHostFocus(h, activeElementIn(h));
+        } else activate(h);
     }
 }
 

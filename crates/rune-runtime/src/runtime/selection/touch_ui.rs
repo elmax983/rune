@@ -587,6 +587,7 @@ impl RuntimeCore {
                 on_pick: Box::new(|_, _, _| {}),
                 field: Some(Box::new(field)),
                 text_menu: true,
+                touch: true,
             });
             return true;
         }
@@ -594,7 +595,7 @@ impl RuntimeCore {
             return false;
         }
         matches!(
-            self.queue_selection_copy_menu(app, None, anchor.0, anchor.1),
+            self.queue_selection_copy_menu(app, None, anchor.0, anchor.1, true),
             menu::SelectionMenuOutcome::Queued
         )
     }

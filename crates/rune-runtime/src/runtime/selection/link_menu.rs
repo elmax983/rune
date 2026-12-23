@@ -170,6 +170,7 @@ impl RuntimeCore {
             (x, y),
             link_url,
             true,
+            false,
             copy_text,
             move |states, picked, tx| match picked {
                 "open-link" => {

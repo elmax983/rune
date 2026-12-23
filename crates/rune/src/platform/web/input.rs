@@ -75,7 +75,7 @@ extern "C" {
     #[wasm_bindgen(js_name = syncFamilies)]
     fn sync_families(handle: &JsValue, sans: &str, mono: &str);
     #[wasm_bindgen(js_name = showMenu)]
-    fn show_menu(handle: &JsValue, json: &str, x: f32, y: f32, min_width: f32, dark: bool);
+    fn show_menu(handle: &JsValue, json: &str, x: f32, y: f32, min_width: f32, dark: bool, options: &str);
     #[wasm_bindgen(js_name = hideMenu)]
     pub(super) fn hide_menu(handle: &JsValue);
     #[wasm_bindgen(js_name = performanceNow)]
@@ -330,7 +330,14 @@ impl Bridge {
 
     /// Opens `show` as the page's own menu, its top-left at its window point.
     pub(super) fn show_menu(&self, show: &crate::popup_menu::Show, dark: bool) {
-        show_menu(&self.handle, &show.menu.to_json().to_string(), show.at.0, show.at.1, show.min_width, dark);
+        let mut options = format!("{{\"textMenu\":{},\"touch\":{}", show.text_menu, show.touch);
+        if let Some([l, t, r, b]) = show.avoid
+            && [l, t, r, b].into_iter().all(f32::is_finite)
+        {
+            options.push_str(&format!(",\"avoid\":[{l},{t},{r},{b}]"));
+        }
+        options.push('}');
+        show_menu(&self.handle, &show.menu.to_json().to_string(), show.at.0, show.at.1, show.min_width, dark, &options);
     }
 
     pub(super) fn sync_mirror(&self) {

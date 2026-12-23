@@ -56,6 +56,8 @@ impl std::error::Error for PopupMenuError {}
     /// True for text-selection menus (a field's menu or selectable text's Copy menu) that a host
     /// with `host.text_menus` takes through `take_text_menu`.
     pub text_menu: bool,
+    /// True when a text menu came from a touch gesture (long-press or touch selection handle).
+    pub touch: bool,
 }
 
 impl Request {
@@ -106,7 +108,7 @@ impl Tx {
             // None once the playground has dropped the stage that asked.
             if let Some(s) = s.cast::<S>() { on_pick(s, picked, tx); }
         });
-        let request = Request { menu, anchor: anchor.into(), on_pick, field: None, text_menu: false };
+        let request = Request { menu, anchor: anchor.into(), on_pick, field: None, text_menu: false, touch: false };
         self.cold_mut().popups.push(Call(Rc::new(RefCell::new(Some(request)))));
     }
 
@@ -127,7 +129,7 @@ impl Tx {
         let on_pick: PickFn = Box::new(move |s, picked, tx| {
             on_pick(crate::states::StateAccess::new(s), picked, tx);
         });
-        let request = Request { menu, anchor: anchor.into(), on_pick, field: None, text_menu: false };
+        let request = Request { menu, anchor: anchor.into(), on_pick, field: None, text_menu: false, touch: false };
         self.cold_mut().popups.push(Call(Rc::new(RefCell::new(Some(request)))));
     }
 
@@ -164,6 +166,12 @@ impl Tx {
     pub min_width: f32,
     #[cfg_attr(not(any(target_os = "windows", target_os = "macos")), allow(dead_code))]
     pub element: Option<[f32; 4]>,
+    /// Opened as a text-selection or text-field menu.
+    pub text_menu: bool,
+    /// Opened by a touch gesture; web keeps input focus and places it clear of the selection.
+    pub touch: bool,
+    /// Window-space `[left, top, right, bottom]` of the touch selection, to avoid covering it.
+    pub avoid: Option<[f32; 4]>,
 }
 
 impl Show {
@@ -180,6 +188,6 @@ impl Show {
             PopupAnchor::Point(..) => ((x, y), 0.0),
         };
         let element = matches!(anchor, PopupAnchor::Key(_)).then_some(rect);
-        Self { menu, at, positioned, min_width, element }
+        Self { menu, at, positioned, min_width, element, text_menu: false, touch: false, avoid: None }
     }
 }

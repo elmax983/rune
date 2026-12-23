@@ -108,6 +108,7 @@ impl RuntimeCore {
         anchor: (f32, f32),
         link_url: Option<String>,
         text_menu: bool,
+        touch: bool,
         copy_text: Option<String>,
         on_builtin: impl FnOnce(crate::states::States<'_>, &str, &mut Tx) + 'static,
     ) -> SelectionMenuOutcome {
@@ -172,6 +173,7 @@ impl RuntimeCore {
             }),
             field: None,
             text_menu,
+            touch,
         });
         SelectionMenuOutcome::Queued
     }
@@ -192,7 +194,7 @@ impl RuntimeCore {
         };
         let path = self.tree.node(target).path.clone();
         !matches!(
-            self.queue_selection_copy_menu(app, Some(&path), ax, ay),
+            self.queue_selection_copy_menu(app, Some(&path), ax, ay, false),
             SelectionMenuOutcome::Empty
         )
     }

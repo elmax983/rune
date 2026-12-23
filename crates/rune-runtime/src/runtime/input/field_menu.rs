@@ -394,6 +394,7 @@ impl RuntimeCore {
             on_pick: Box::new(|_, _, _| {}),
             field: Some(Box::new(field)),
             text_menu: true,
+            touch: from_touch,
         });
         true
     }

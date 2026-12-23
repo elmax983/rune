@@ -705,7 +705,7 @@ impl RuntimeCore {
             self.pointer.set_touch_hold_selected_text(true);
         }
         !matches!(
-            self.queue_selection_copy_menu(app, Some(path), x, y),
+            self.queue_selection_copy_menu(app, Some(path), x, y, from_touch),
             menu::SelectionMenuOutcome::Empty
         )
     }
@@ -718,6 +718,7 @@ impl RuntimeCore {
         path: Option<&str>,
         x: f32,
         y: f32,
+        touch: bool,
     ) -> menu::SelectionMenuOutcome {
         self.hydrate_selection_crossed_prefixes(app);
         let (text, html) = self.copy_content(app).map_or((None, None), |(t, h)| (Some(t), h));
@@ -740,6 +741,7 @@ impl RuntimeCore {
             (x, y),
             None,
             true,
+            touch,
             copy_text,
             move |_, picked, tx| {
                 if picked == "copy" && let Some(text) = text {
@@ -785,7 +787,7 @@ impl RuntimeCore {
         self.edit.bump_touch_selection_rev();
         if !cancelled { self.hydrate_selection_crossed_prefixes(app); }
         if !cancelled && self.copy_content(app).is_some() {
-            self.queue_selection_copy_menu(app, None, x, y);
+            self.queue_selection_copy_menu(app, None, x, y, true);
         }
     }
 }

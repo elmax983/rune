@@ -208,9 +208,22 @@ impl RuntimeCore {
         // The host places it in window points: the view's times its zoom.
         let rect = rect.map(|r| self.to_window(r));
         let request = self.host.popups.open_first()?;
-        match request.validate().and(rect) {
+        let valid = request.validate();
+        let menu = request.menu.clone();
+        let anchor = request.anchor.clone();
+        let text_menu = request.text_menu;
+        let touch = request.touch;
+        match valid.and(rect) {
             Ok(rect) => {
-                let show = Show::new(request.menu.clone(), &request.anchor, rect);
+                let mut show = Show::new(menu, &anchor, rect);
+                show.text_menu = text_menu;
+                show.touch = touch;
+                if text_menu && touch {
+                    show.avoid = self
+                        .touch_selection_snapshot()
+                        .map(|s| s.content_rect)
+                        .filter(|r| r[2] > r[0] && r[3] > r[1]);
+                }
                 self.trace_event("popup-menu:open");
                 // Asked for outside a frame (an update): the next frame drops the hover.
                 if self.release_pointer_for_popup() { self.commit.dirty = true; }
